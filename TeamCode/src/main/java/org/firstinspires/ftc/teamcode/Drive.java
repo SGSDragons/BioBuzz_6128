@@ -22,10 +22,7 @@ public class Drive {
     final DcMotor backRightDrive;
 
     private final IMU imu;
-    public double angleWant;
-
-    public static double kp;
-    public static double straightTolerance;
+    public static double kp = 15;
 
     public Drive(Gamepad gamepad, HardwareMap hardwareMap) {
         this.gamepad = gamepad;
@@ -44,14 +41,23 @@ public class Drive {
         );
         imu.initialize(new IMU.Parameters(orientation));
 
-        this.angleWant = 0;
     }
 
     public void update() {
+        double turn=gamepad.right_stick_x;
+        if (gamepad.x){
+            double errorAngle = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES);
+            TelemetryPacket p = new TelemetryPacket();
+            p.put("current error", errorAngle);
+            FtcDashboard.getInstance().sendTelemetryPacket(p);
+            turn=errorAngle*kp/360;
+        } else {
+            imu.resetYaw();
+        }
         drive(
             -gamepad.left_stick_y,  // Note: pushing stick forward gives negative value
             gamepad.left_stick_x,
-            gamepad.right_stick_x
+            turn
         );
     }
 
@@ -59,21 +65,7 @@ public class Drive {
 
         // Combine the joystick requests for each axis-motion to determine each wheel's power.
         // Set up a variable for each drive wheel to save the power level for telemetry.
-        double currentAngle = imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.DEGREES);
-        double angleError = angleWant-currentAngle;
-        if (Math.abs(turn)<=straightTolerance) {
-            if (Math.abs(angleError)>150){
-                turn = angleError*kp/360;
-            }
-        }else {
-            angleWant=currentAngle;
-        }
 
-        TelemetryPacket p = new TelemetryPacket();
-        p.put("angle want", angleWant);
-        p.put("current angle", currentAngle);
-        p.put("error", angleError);
-        FtcDashboard.getInstance().sendTelemetryPacket(p);
 
 
         double frontLeftPower  = forward + strafe + turn;
